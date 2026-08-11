@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Zadarma API",
-    "version": "1.0.0",
+    "version": "1.2.0",
     "license": {
       "name": "MIT",
       "url": "https://opensource.org/licenses/MIT"
@@ -855,7 +855,7 @@
                             },
                             "number": {
                               "type": "string",
-                              "pattern": "^+?[0-9]{7,15}$",
+                              "pattern": "^\\+?[0-9]{7,15}$",
                               "example": "442037691881",
                               "description": "Phone number in international format."
                             }
@@ -5227,6 +5227,179 @@
       }
     },
 
+    "/v1/pbx/internal/{sip}/callerid": {
+      "put": {
+        "tags": [
+          "PBX Extensions"
+        ],
+        "summary": "Set PBX extension CallerID",
+        "description": "Sets the outgoing CallerID for the specified PBX extension. The number must be one of the CallerIDs available to the account (a confirmed phone number or a virtual number belonging to the user); otherwise the request is rejected. Setting the same value that is already in use is accepted and changes nothing.\n\nHTTP 400 is returned if the phone number format is invalid, the number is not a confirmed CallerID of the account, the extension does not belong to the PBX, or the account has no PBX.",
+        "operationId": "pbx.internal.callerid.put",
+        "parameters": [
+          {
+            "name": "sip",
+            "in": "path",
+            "required": true,
+            "description": "PBX extension number, e.g. 100.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{3}$",
+              "example": "100",
+              "description": "PBX extension number (100–999)."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "number": {
+                    "type": "string",
+                    "pattern": "^\\+?[0-9]{7,15}$",
+                    "example": "442037691880",
+                    "description": "Phone number to use as the outgoing CallerID. Must be a CallerID available to the account."
+                  },
+                  "user_id": {
+                    "type": "integer",
+                    "example": 12345,
+                    "description": "User ID (optional). Available for resellers only — to act on behalf of a sub-user."
+                  }
+                },
+                "required": [
+                  "number"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "pbx_id",
+                    "number",
+                    "new_caller_id"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "success"
+                      ],
+                      "example": "success"
+                    },
+                    "pbx_id": {
+                      "type": "integer",
+                      "example": 1234,
+                      "description": "Internal PBX identifier."
+                    },
+                    "number": {
+                      "type": "integer",
+                      "example": 100,
+                      "description": "PBX extension number whose CallerID was updated."
+                    },
+                    "new_caller_id": {
+                      "type": "string",
+                      "example": "442037691880",
+                      "description": "CallerID that is now set for the extension."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "PBX Extensions"
+        ],
+        "summary": "Delete PBX extension CallerID",
+        "description": "Removes the outgoing CallerID assigned to the specified PBX extension. Afterwards the extension falls back to the default external line.\n\nHTTP 400 is returned if no CallerID is set for this extension, the extension does not belong to the PBX, or the account has no PBX.",
+        "operationId": "pbx.internal.callerid.delete",
+        "parameters": [
+          {
+            "name": "sip",
+            "in": "path",
+            "required": true,
+            "description": "PBX extension number, e.g. 100.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{3}$",
+              "example": "100",
+              "description": "PBX extension number (100–999)."
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "user_id": {
+                    "type": "integer",
+                    "example": 12345,
+                    "description": "User ID (optional). Available for resellers only — to act on behalf of a sub-user."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "success"
+                      ],
+                      "example": "success"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        }
+      }
+    },
+
     "/v1/pbx/ivr/sounds/list": {
       "get": {
         "tags": [
@@ -5908,7 +6081,7 @@
           "PBX IVR"
         ],
         "summary": "Create IVR scenario",
-        "description": "Creates a new scenario within the specified IVR menu.",
+        "description": "Creates a new scenario within the specified IVR menu.\n\nOptionally attaches an incoming-call trigger to the scenario. A trigger is created only if at least one of `trigger_to_did_numbers`, `trigger_to_did_ext_lines` or `trigger_from_clid_numbers` is supplied; each of them accepts a space-separated list of numbers. If any value in those lists fails validation, the whole request is rejected with HTTP 400 and no scenario is created.",
         "operationId": "pbx.ivr.scenario.create",
         "requestBody": {
           "required": true,
@@ -5931,7 +6104,7 @@
                     "type": "string",
                     "pattern": "^([0-9]{3}( [0-9]{3})*|fax)$",
                     "example": "100",
-                    "description": "PBX extension number(s), space-separated, or 'fax'."
+                    "description": "PBX extension number(s), space-separated, or 'fax'. At least one extension is required and each one must exist on the PBX; maximum 40 extensions."
                   },
                   "menu_id": {
                     "type": "integer",
@@ -5943,17 +6116,23 @@
                     "example": 12345,
                     "description": "User ID (optional). Available for resellers only — to act on behalf of a sub-user."
                   },
+                  "trigger_to_did_numbers": {
+                    "type": "string",
+                    "pattern": "^\\+?[0-9]{7,15}( \\+?[0-9]{7,15})*$",
+                    "example": "442037691880 442037691881",
+                    "description": "Trigger condition: route to this scenario calls arriving to these virtual (DID) numbers, space-separated (optional). Each number must belong to the account and be connected to the PBX."
+                  },
                   "trigger_to_did_ext_lines": {
                     "type": "string",
-                    "pattern": "^\\+?[0-9]{7,15}$",
+                    "pattern": "^\\+?[0-9]{7,15}( \\+?[0-9]{7,15})*$",
                     "example": "442037691880",
-                    "description": "Trigger condition: calls to this DID extension line (optional)."
+                    "description": "Trigger condition: route to this scenario calls arriving to these external lines, space-separated (optional). Each line must exist on the PBX."
                   },
                   "trigger_from_clid_numbers": {
                     "type": "string",
-                    "pattern": "^\\+?[0-9]{7,15}$",
+                    "pattern": "^\\+?[0-9]{7,15}( \\+?[0-9]{7,15})*$",
                     "example": "442037691880",
-                    "description": "Trigger condition: calls from this CallerID number (optional)."
+                    "description": "Trigger condition: route to this scenario calls coming from these CallerID numbers, space-separated (optional)."
                   }
                 },
                 "required": [
